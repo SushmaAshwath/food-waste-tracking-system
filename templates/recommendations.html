@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}Smart Recommendations &amp; Insights{% endblock %}
+{% block page_title %}Actionable Waste Reduction Recommendations{% endblock %}
+
+{% block content %}
+<!-- Overview Banner -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <h4 class="fw-bold mb-1">Canteen Waste Optimization Directives</h4>
+        <p class="text-muted small mb-0">Actionable, evidence-backed recommendations derived from temporal trends, attendance shifts, and plate leftovers.</p>
+    </div>
+    <div class="col-lg-4 text-lg-end">
+        <div class="p-3 bg-white border rounded-3 d-inline-block text-start shadow-sm">
+            <div class="text-muted small">Potential Recoverable Margin:</div>
+            <div class="fw-bold text-success fs-5">
+                {{ total_saving_kg }} kg &bull; &#8377;{{ "{:,.0f}".format(total_saving_cost) }}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recommendations Feed -->
+<div class="row g-4 mb-4">
+    {% for rec in recommendations %}
+    <div class="col-lg-6">
+        <div class="card-custom h-100 {% if not rec.is_active %}opacity-75 bg-light{% endif %}">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-{{ rec.severity }}-subtle text-{{ rec.severity }} border border-{{ rec.severity }}">
+                            <i class="fa-solid fa-lightbulb me-1"></i> {{ rec.category }}
+                        </span>
+                        {% if not rec.is_active %}
+                        <span class="badge bg-secondary">Archived / Implemented</span>
+                        {% endif %}
+                    </div>
+                    <small class="text-muted">{{ rec.created_at }}</small>
+                </div>
+
+                <h5 class="fw-bold text-dark mb-2">{{ rec.title }}</h5>
+                <p class="text-secondary mb-3">{{ rec.message }}</p>
+
+                <!-- Impact Metrics -->
+                <div class="d-flex align-items-center justify-content-between p-3 bg-light rounded-3 mb-3 border">
+                    <div>
+                        <small class="text-muted d-block">Estimated Food Saved:</small>
+                        <span class="fw-bold text-dark fs-6">{{ rec.potential_saving_kg }} kg</span>
+                    </div>
+                    <div class="text-end">
+                        <small class="text-muted d-block">Financial Savings:</small>
+                        <span class="fw-bold text-success fs-6">&#8377;{{ "{:,.0f}".format(rec.potential_saving_cost) }}</span>
+                    </div>
+                </div>
+
+                <!-- Action Button -->
+                <div class="d-flex justify-content-end">
+                    <form method="POST" action="{{ url_for('toggle_recommendation', rec_id=rec.id) }}">
+                        <button type="submit" class="btn btn-sm {% if rec.is_active %}btn-outline-success{% else %}btn-outline-secondary{% endif %}">
+                            {% if rec.is_active %}
+                            <i class="fa-solid fa-check me-1"></i> Mark as Implemented
+                            {% else %}
+                            <i class="fa-solid fa-rotate-left me-1"></i> Reopen Directive
+                            {% endif %}
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Continuous Operational Improvement Strategy -->
+<div class="card-custom p-4">
+    <div class="row align-items-center">
+        <div class="col-md-8">
+            <h5 class="fw-bold mb-1 text-dark"><i class="fa-solid fa-bullhorn text-primary me-2"></i>Campus Canteen Sustainability Charter</h5>
+            <p class="text-muted small mb-0">Instituting weekly kitchen audits and responsive menu sizing achieves an average <strong>28% reduction</strong> in food waste within the first 60 days of system deployment.</p>
+        </div>
+        <div class="col-md-4 text-md-end mt-3 mt-md-0">
+            <a href="{{ url_for('reports') }}" class="btn btn-emerald">
+                <i class="fa-solid fa-file-invoice me-1"></i> View Sustainability Scorecard
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

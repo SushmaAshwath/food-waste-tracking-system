@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}Executive Reports &amp; ESG Scorecard{% endblock %}
+{% block page_title %}Canteen Sustainability &amp; Waste Reduction Report{% endblock %}
+
+{% block content %}
+<!-- Report Action Toolbar -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 no-print">
+    <div>
+        <h4 class="fw-bold mb-1">Executive Food Waste Scorecard (Last 30 Days)</h4>
+        <p class="text-muted small mb-0">Official institutional report for Canteen Management, Student Welfare Committee, and ESG Compliance.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <a href="{{ url_for('export_csv') }}" class="btn btn-outline-secondary btn-sm shadow-sm">
+            <i class="fa-solid fa-file-csv me-1"></i> Export Raw CSV
+        </a>
+        <button onclick="window.print()" class="btn btn-primary btn-sm shadow-sm">
+            <i class="fa-solid fa-print me-1"></i> Print / Save as PDF
+        </button>
+    </div>
+</div>
+
+<!-- Sustainability Grade & High-Level Impact Banner -->
+<div class="card-custom mb-4 border-{{ grade_color }}">
+    <div class="card-body p-4">
+        <div class="row align-items-center">
+            <div class="col-lg-3 text-center border-end">
+                <div class="text-muted small text-uppercase fw-semibold mb-1">Canteen Sustainability Rating</div>
+                <div class="display-2 fw-extrabold text-{{ grade_color }} my-0">{{ grade }}</div>
+                <span class="badge bg-{{ grade_color }}">{{ kpis.waste_percentage }}% Monthly Wastage</span>
+            </div>
+            <div class="col-lg-9 ps-lg-4 mt-3 mt-lg-0">
+                <h5 class="fw-bold text-dark mb-2">Performance Assessment</h5>
+                <p class="text-secondary mb-3">{{ grade_desc }}</p>
+
+                <div class="row g-3">
+                    <div class="col-md-3 col-6">
+                        <div class="p-2 bg-light rounded text-center border">
+                            <small class="text-muted d-block">Total Food Cooked</small>
+                            <span class="fw-bold fs-6 text-dark">{{ "{:,.0f}".format(kpis.total_prepared_kg) }} kg</span>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <div class="p-2 bg-light rounded text-center border">
+                            <small class="text-muted d-block">Total Food Wasted</small>
+                            <span class="fw-bold fs-6 text-danger">{{ "{:,.0f}".format(kpis.total_wasted_kg) }} kg</span>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <div class="p-2 bg-light rounded text-center border">
+                            <small class="text-muted d-block">Cost of Wastage</small>
+                            <span class="fw-bold fs-6 text-dark">&#8377;{{ "{:,.0f}".format(kpis.total_cost_loss) }}</span>
+                        </div>
+                    </div>
+                    <div class="col-md-3 col-6">
+                        <div class="p-2 bg-light rounded text-center border">
+                            <small class="text-muted d-block">Embedded Water</small>
+                            <span class="fw-bold fs-6 text-primary">{{ "{:,.0f}".format(water_liters) }} L</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Session Performance Breakdown -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card-custom h-100">
+            <div class="card-header">
+                <h5 class="card-title"><i class="fa-solid fa-clock text-primary me-2"></i>Meal Session Waste Distribution</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-custom table-hover">
+                    <thead>
+                        <tr>
+                            <th>Session</th>
+                            <th>Prepared (kg)</th>
+                            <th>Wasted (kg)</th>
+                            <th>Waste %</th>
+                            <th>Cost Loss</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for i in range(sessions.sessions|length) %}
+                        <tr>
+                            <td class="fw-bold text-dark">{{ sessions.sessions[i] }}</td>
+                            <td>{{ sessions.prepared[i] }} kg</td>
+                            <td class="fw-semibold text-danger">{{ sessions.wasted[i] }} kg</td>
+                            <td>
+                                <span class="badge {% if sessions.waste_pcts[i] > 18 %}bg-danger{% elif sessions.waste_pcts[i] > 12 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                                    {{ sessions.waste_pcts[i] }}%
+                                </span>
+                            </td>
+                            <td>&#8377;{{ "{:,.0f}".format(sessions.costs[i]) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card-custom h-100">
+            <div class="card-header">
+                <h5 class="card-title"><i class="fa-solid fa-layer-group text-primary me-2"></i>Category Wastage Breakdown</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-custom table-hover">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Prepared</th>
+                            <th>Wasted</th>
+                            <th>Waste %</th>
+                            <th>Cost Loss</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for i in range(categories.labels|length) %}
+                        <tr>
+                            <td class="fw-bold text-dark">{{ categories.labels[i] }}</td>
+                            <td>{{ categories.prepared[i] }} kg</td>
+                            <td class="fw-semibold text-danger">{{ categories.wasted[i] }} kg</td>
+                            <td>
+                                <span class="badge {% if categories.percentages[i] > 18 %}bg-danger{% elif categories.percentages[i] > 12 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                                    {{ categories.percentages[i] }}%
+                                </span>
+                            </td>
+                            <td>&#8377;{{ "{:,.0f}".format(categories.costs[i]) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sign-off & Audit Section -->
+<div class="card-custom p-4 mt-4">
+    <div class="row text-center pt-3">
+        <div class="col-4 border-end">
+            <div class="text-muted small">Report Generated By:</div>
+            <div class="fw-bold text-dark mt-3">Smart Food Waste Tracker</div>
+            <small class="text-muted">{{ today_date }}</small>
+        </div>
+        <div class="col-4 border-end">
+            <div class="text-muted small">Canteen Supervisor Sign-off:</div>
+            <div class="mt-4 border-bottom w-50 mx-auto"></div>
+            <small class="text-muted">Signature &amp; Stamp</small>
+        </div>
+        <div class="col-4">
+            <div class="text-muted small">Dean / Management Approval:</div>
+            <div class="mt-4 border-bottom w-50 mx-auto"></div>
+            <small class="text-muted">Signature &amp; Stamp</small>
+        </div>
+    </div>
+</div>
+{% endblock %}

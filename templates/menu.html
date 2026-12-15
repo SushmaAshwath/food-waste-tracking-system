@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+
+{% block title %}Canteen Menu &amp; Dishes{% endblock %}
+{% block page_title %}Canteen Menu &amp; Ingredient Cost Management{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Canteen Menu Catalog</h4>
+        <p class="text-muted small mb-0">Configure your real dishes, portion sizes, and actual ingredient costs per kg to compute exact financial loss.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-primary btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
+            <i class="fa-solid fa-folder-plus me-1"></i> Add Category
+        </button>
+        <button class="btn btn-emerald btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#addItemModal">
+            <i class="fa-solid fa-plus me-1"></i> Add New Dish
+        </button>
+    </div>
+</div>
+
+<!-- Category Filter Pills -->
+<div class="d-flex flex-wrap gap-2 mb-4">
+    <button class="btn btn-sm btn-dark filter-cat-btn" data-category="all">All Dishes ({{ food_items|length }})</button>
+    {% for cat in categories %}
+    <button class="btn btn-sm btn-outline-secondary bg-white filter-cat-btn" data-category="{{ cat.id }}">
+        <i class="fa-solid fa-{{ cat.icon }} me-1 text-primary"></i> {{ cat.name }} ({{ cat.items|length }})
+    </button>
+    {% endfor %}
+</div>
+
+<!-- Dishes Table -->
+<div class="card-custom">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title"><i class="fa-solid fa-utensils text-primary me-2"></i>Active Food Items</h5>
+        <span class="badge bg-primary">{{ food_items|length }} Registered Dishes</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-custom table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Dish Name</th>
+                    <th>Category</th>
+                    <th>Avg Cost / kg (&#8377;)</th>
+                    <th>Standard Portion</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in food_items %}
+                <tr class="dish-row" data-category="{{ item.category_id }}">
+                    <td class="fw-bold text-dark fs-6">{{ item.name }}</td>
+                    <td><span class="badge bg-light text-secondary border">{{ item.category.name if item.category else 'General' }}</span></td>
+                    <td class="fw-semibold text-dark">&#8377;{{ "{:,.2f}".format(item.avg_cost_per_kg) }}</td>
+                    <td>{{ item.standard_portion_grams|int }} grams</td>
+                    <td>
+                        {% if item.is_active %}
+                        <span class="badge bg-success-subtle text-success border border-success">Active</span>
+                        {% else %}
+                        <span class="badge bg-secondary">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <button class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="modal" data-bs-target="#editModal{{ item.id }}" title="Edit Dish">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteDishModal{{ item.id }}" title="Remove Dish">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+
+                        <!-- Clean Confirmation Modal -->
+                        <div class="modal fade text-start" id="deleteDishModal{{ item.id }}" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered modal-sm">
+                                <div class="modal-content text-center p-3 border-0 shadow">
+                                    <div class="modal-body p-2">
+                                        <div class="brand-icon mx-auto mb-3" style="width: 48px; height: 48px; background: #fee2e2; color: #ef4444; font-size: 1.3rem;">
+                                            <i class="fa-solid fa-trash-can"></i>
+                                        </div>
+                                        <h6 class="fw-bold text-dark mb-1">Remove {{ item.name }}?</h6>
+                                        <p class="text-muted small mb-3">If historical logs exist, this dish will be marked inactive to preserve past records.</p>
+                                        <div class="d-flex justify-content-center gap-2">
+                                            <button type="button" class="btn btn-sm btn-light px-3" data-bs-dismiss="modal">Cancel</button>
+                                            <form method="POST" action="{{ url_for('delete_food_item', item_id=item.id) }}" style="display:inline;">
+                                                <button type="submit" class="btn btn-sm btn-danger px-3">Confirm</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+
+                <!-- Edit Modal -->
+                <div class="modal fade" id="editModal{{ item.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <form method="POST" action="{{ url_for('edit_food_item', item_id=item.id) }}">
+                                <div class="modal-header">
+                                    <h5 class="modal-title fw-bold">Edit Dish: {{ item.name }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-3">
+                                        <label class="form-label">Dish Name</label>
+                                        <input type="text" class="form-control" name="name" value="{{ item.name }}" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">Category</label>
+                                        <select class="form-select" name="category_id">
+                                            {% for cat in categories %}
+                                            <option value="{{ cat.id }}" {% if cat.id == item.category_id %}selected{% endif %}>{{ cat.name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-6">
+                                            <label class="form-label">Cost per kg (&#8377;)</label>
+                                            <input type="number" step="0.5" class="form-control" name="avg_cost_per_kg" value="{{ item.avg_cost_per_kg }}" required>
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label">Portion (grams)</label>
+                                            <input type="number" step="5" class="form-control" name="standard_portion_grams" value="{{ item.standard_portion_grams }}" required>
+                                        </div>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="is_active" value="true" id="active{{ item.id }}" {% if item.is_active %}checked{% endif %}>
+                                        <label class="form-check-label" for="active{{ item.id }}">Active on daily menu</label>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">No dishes registered yet. Click 'Add New Dish' to begin.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal: Add New Dish -->
+<div class="modal fade" id="addItemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('add_food_item') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-plus text-emerald me-2"></i>Add New Dish to Menu</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Dish Name *</label>
+                        <input type="text" class="form-control" name="name" placeholder="e.g. Palak Paneer, Masala Dosa" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Category *</label>
+                        <select class="form-select" name="category_id" required>
+                            {% for cat in categories %}
+                            <option value="{{ cat.id }}">{{ cat.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label">Avg Cost per kg (&#8377;) *</label>
+                            <input type="number" step="0.5" class="form-control" name="avg_cost_per_kg" placeholder="e.g. 75.0" required>
+                            <small class="text-muted" style="font-size: 0.72rem;">Calculates cost loss</small>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Portion Size (g) *</label>
+                            <input type="number" step="5" class="form-control" name="standard_portion_grams" value="150" required>
+                            <small class="text-muted" style="font-size: 0.72rem;">Standard serving weight</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-emerald">Add to Canteen Menu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Add Category -->
+<div class="modal fade" id="addCategoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('add_category') }}">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-folder-plus text-primary me-2"></i>Create Food Category</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Category Name *</label>
+                        <input type="text" class="form-control" name="name" placeholder="e.g. South Indian Special, Beverages" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <input type="text" class="form-control" name="description" placeholder="Brief description of dishes in category">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Icon (FontAwesome Name)</label>
+                        <input type="text" class="form-control" name="icon" value="utensils" placeholder="e.g. bowl-rice, mug-hot, bread-slice">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Create Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const filterBtns = document.querySelectorAll('.filter-cat-btn');
+    const rows = document.querySelectorAll('.dish-row');
+
+    filterBtns.forEach(btn => {
+        btn.addEventListener('click', function () {
+            filterBtns.forEach(b => {
+                b.classList.remove('btn-dark');
+                b.classList.add('btn-outline-secondary', 'bg-white');
+            });
+            this.classList.remove('btn-outline-secondary', 'bg-white');
+            this.classList.add('btn-dark');
+
+            const catId = this.getAttribute('data-category');
+            rows.forEach(row => {
+                if (catId === 'all' || row.getAttribute('data-category') === catId) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

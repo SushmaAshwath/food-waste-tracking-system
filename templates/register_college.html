@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Onboard Your College - Smart Food Waste Tracker</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Local Bootstrap 5 CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="bg-light d-flex align-items-center justify-content-center py-5" style="min-height: 100vh;">
+<div class="container" style="max-width: 680px;">
+    <!-- Logo & Header -->
+    <div class="text-center mb-4">
+        <div class="brand-icon mx-auto mb-2" style="width: 52px; height: 52px; font-size: 1.6rem;">
+            <i class="fa-solid fa-leaf"></i>
+        </div>
+        <h3 class="fw-bold text-dark mb-1">WasteZero Campus Onboarding</h3>
+        <p class="text-muted small">Register your College or University Canteen to start real-time food waste minimization</p>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Registration Card -->
+    <div class="card-custom p-4 shadow-sm border bg-white mb-4">
+        <form method="POST" action="{{ url_for('register_college') }}">
+            <!-- Institutional Details -->
+            <h6 class="fw-bold text-primary mb-3 text-uppercase" style="font-size: 0.8rem; letter-spacing: 0.05em;">
+                <i class="fa-solid fa-building-columns me-2"></i> 1. College Information
+            </h6>
+            <div class="row g-3 mb-3">
+                <div class="col-md-8">
+                    <label class="form-label">College / University Name *</label>
+                    <input type="text" class="form-control" name="college_name" placeholder="e.g. BMS Institute of Technology & Management" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Campus Short Code *</label>
+                    <input type="text" class="form-control" name="campus_code" placeholder="e.g. bmsit, rvce" required>
+                    <small class="text-muted" style="font-size: 0.72rem;">Unique slug for your campus</small>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label class="form-label">City *</label>
+                    <input type="text" class="form-control" name="city" value="Bengaluru" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">State *</label>
+                    <input type="text" class="form-control" name="state" value="Karnataka" required>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Canteen / Food Court Name *</label>
+                    <input type="text" class="form-control" name="canteen_name" placeholder="e.g. Central Food Court, Main Mess" value="Central Dining Hall" required>
+                </div>
+            </div>
+
+            <!-- Administrator Account Details -->
+            <hr class="my-3">
+            <h6 class="fw-bold text-primary mb-3 text-uppercase" style="font-size: 0.8rem; letter-spacing: 0.05em;">
+                <i class="fa-solid fa-user-shield me-2"></i> 2. Canteen Administrator Credentials
+            </h6>
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label class="form-label">Administrator Full Name *</label>
+                    <input type="text" class="form-control" name="admin_name" placeholder="e.g. Dr. Rajesh Kumar" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Official Email Address *</label>
+                    <input type="email" class="form-control" name="admin_email" placeholder="e.g. canteen@yourcollege.edu.in" required>
+                </div>
+                <div class="col-md-12">
+                    <label class="form-label">Admin Password *</label>
+                    <input type="password" class="form-control" name="admin_password" placeholder="Create a secure password" required minlength="6">
+                </div>
+            </div>
+
+            <div class="p-3 bg-light rounded-3 mb-4 border small text-muted">
+                <i class="fa-solid fa-circle-check text-success me-1"></i> Your campus dashboard will be initialized instantly with default dish menus and machine learning baseline models.
+            </div>
+
+            <button type="submit" class="btn btn-emerald w-100 py-2 fw-semibold shadow-sm">
+                <i class="fa-solid fa-rocket me-2"></i> Onboard College &amp; Launch Tracker
+            </button>
+        </form>
+    </div>
+
+    <div class="text-center">
+        <a href="{{ url_for('login') }}" class="text-decoration-none small text-muted">
+            <i class="fa-solid fa-arrow-left me-1"></i> Already registered? Back to Sign In
+        </a>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+</body>
+</html>

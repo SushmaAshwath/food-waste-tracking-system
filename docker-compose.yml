@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  # MySQL Database Service
+  db:
+    image: mysql:8.0
+    container_name: food_waste_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: food_waste_tracker
+      MYSQL_USER: canteen_user
+      MYSQL_PASSWORD: canteen_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  # Smart Food Waste Tracker Web Application
+  web:
+    build: .
+    container_name: food_waste_app
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      - USE_MYSQL=true
+      - MYSQL_HOST=db
+      - MYSQL_PORT=3306
+      - MYSQL_USER=canteen_user
+      - MYSQL_PASSWORD=canteen_password
+      - MYSQL_DB=food_waste_tracker
+      - SECRET_KEY=smart-canteen-prod-key-2026
+      - PORT=5000
+    ports:
+      - "5000:5000"
+
+volumes:
+  mysql_data:

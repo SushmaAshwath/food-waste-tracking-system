@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Inter-College Leaderboard{% endblock %}
+{% block page_title %}Inter-Campus Zero-Waste Sustainability Rankings{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Inter-College Food Waste Benchmarks</h4>
+        <p class="text-muted small mb-0">Live sustainability rankings comparing food waste reduction performance across all registered university campuses.</p>
+    </div>
+    <div>
+        <a href="{{ url_for('register_college') }}" class="btn btn-outline-primary btn-sm shadow-sm">
+            <i class="fa-solid fa-plus me-1"></i> Register New College
+        </a>
+    </div>
+</div>
+
+<!-- Leaderboard Ranking Table -->
+<div class="card-custom mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title"><i class="fa-solid fa-trophy text-warning me-2"></i>Campus Green Rankings</h5>
+        <span class="badge bg-primary">{{ leaderboard|length }} Registered Institutions</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-custom table-hover align-middle">
+            <thead>
+                <tr>
+                    <th style="width: 70px;">Rank</th>
+                    <th>College &amp; Canteen</th>
+                    <th>Location</th>
+                    <th>Prepared</th>
+                    <th>Wasted</th>
+                    <th>Wastage Rate (%)</th>
+                    <th>Grade</th>
+                    <th class="text-end">Switch Campus</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in leaderboard %}
+                <tr class="{% if current_college and current_college.id == c.id %}table-success-subtle{% endif %}">
+                    <td>
+                        {% if c.rank == 1 %}
+                        <span class="badge rounded-circle bg-warning text-dark fs-6" style="width: 32px; height: 32px; line-height: 20px;">🥇</span>
+                        {% elif c.rank == 2 %}
+                        <span class="badge rounded-circle bg-secondary text-white fs-6" style="width: 32px; height: 32px; line-height: 20px;">🥈</span>
+                        {% elif c.rank == 3 %}
+                        <span class="badge rounded-circle bg-danger-subtle text-danger fs-6" style="width: 32px; height: 32px; line-height: 20px;">🥉</span>
+                        {% else %}
+                        <span class="badge bg-light text-secondary border fs-6">#{{ c.rank }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="fw-bold text-dark fs-6">{{ c.name }}</div>
+                        <small class="text-muted"><i class="fa-solid fa-utensils me-1"></i> {{ c.canteen_name }} ({{ c.code }})</small>
+                    </td>
+                    <td>
+                        <span class="text-secondary small">{{ c.city }}, {{ c.state }}</span>
+                    </td>
+                    <td>{{ "{:,.0f}".format(c.prepared_kg) }} kg</td>
+                    <td>
+                        <span class="fw-semibold text-danger">{{ "{:,.0f}".format(c.wasted_kg) }} kg</span>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold fs-6">{{ c.waste_percentage }}%</span>
+                            <div class="progress flex-grow-1" style="height: 6px; width: 60px;">
+                                <div class="progress-bar {% if c.waste_percentage < 12 %}bg-success{% elif c.waste_percentage < 18 %}bg-warning{% else %}bg-danger{% endif %}"
+                                     style="width: {{ [c.waste_percentage, 100]|min }}%;"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge {% if c.grade in ['A+', 'A'] %}bg-success{% elif c.grade == 'B' %}bg-primary{% elif c.grade == 'C' %}bg-warning text-dark{% else %}bg-danger{% endif %} fs-6">
+                            {{ c.grade }}
+                        </span>
+                    </td>
+                    <td class="text-end">
+                        {% if current_college and current_college.id == c.id %}
+                        <span class="badge bg-emerald-subtle text-emerald border border-emerald px-3 py-2">
+                            <i class="fa-solid fa-check me-1"></i> Active Campus
+                        </span>
+                        {% else %}
+                        <a href="{{ url_for('switch_college', college_id=c.id) }}" class="btn btn-sm btn-outline-primary">
+                            <i class="fa-solid fa-arrow-right-arrow-left me-1"></i> Switch
+                        </a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">No institutions registered yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

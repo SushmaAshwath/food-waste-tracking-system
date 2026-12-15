@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Smart Food Waste Tracker{% endblock %} - Campus Canteen</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Bootstrap 5 CSS (Local) -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Chart.js (Local offline-ready bundle) -->
+    <script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+    <script>
+        if (typeof Chart === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"><\/script>');
+        }
+    </script>
+    {% block head %}{% endblock %}
+</head>
+<body>
+<div class="app-wrapper">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <a href="{{ url_for('dashboard') }}" class="sidebar-brand">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-leaf"></i>
+                </div>
+                <div>
+                    <div>WasteZero</div>
+                    <div style="font-size: 0.725rem; font-weight: 500; color: #64748b;">Smart Food Tracker</div>
+                </div>
+            </a>
+        </div>
+
+        <div class="sidebar-menu">
+            <div class="menu-category">Core Monitoring</div>
+            <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="{{ url_for('record_waste') }}" class="nav-link {% if request.endpoint == 'record_waste' %}active{% endif %}">
+                <i class="fa-solid fa-scale-balanced"></i>
+                <span>Record Waste</span>
+            </a>
+            <a href="{{ url_for('menu_management') }}" class="nav-link {% if request.endpoint == 'menu_management' %}active{% endif %}">
+                <i class="fa-solid fa-utensils"></i>
+                <span>Menu &amp; Dishes</span>
+            </a>
+
+            <div class="menu-category mt-3">Intelligence & Analytics</div>
+            <a href="{{ url_for('analytics') }}" class="nav-link {% if request.endpoint == 'analytics' %}active{% endif %}">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>Pattern Analysis</span>
+            </a>
+            <a href="{{ url_for('predictions') }}" class="nav-link {% if request.endpoint == 'predictions' %}active{% endif %}">
+                <i class="fa-solid fa-brain"></i>
+                <span>ML Predictions</span>
+            </a>
+            <a href="{{ url_for('recommendations') }}" class="nav-link {% if request.endpoint == 'recommendations' %}active{% endif %}">
+                <i class="fa-solid fa-lightbulb"></i>
+                <span>Smart Insights</span>
+            </a>
+            <a href="{{ url_for('leaderboard') }}" class="nav-link {% if request.endpoint == 'leaderboard' %}active{% endif %}">
+                <i class="fa-solid fa-trophy"></i>
+                <span>Campus Leaderboard</span>
+            </a>
+
+            <div class="menu-category mt-3">Governance &amp; Setup</div>
+            <a href="{{ url_for('reports') }}" class="nav-link {% if request.endpoint == 'reports' %}active{% endif %}">
+                <i class="fa-solid fa-file-invoice"></i>
+                <span>Reports & ESG</span>
+            </a>
+            <a href="{{ url_for('settings_view') }}" class="nav-link {% if request.endpoint == 'settings_view' %}active{% endif %}">
+                <i class="fa-solid fa-gear"></i>
+                <span>Settings &amp; Reset</span>
+            </a>
+            <a href="{{ url_for('export_csv') }}" class="nav-link">
+                <i class="fa-solid fa-file-arrow-down"></i>
+                <span>Export Raw CSV</span>
+            </a>
+        </div>
+
+        <div class="sidebar-footer">
+            <div class="d-flex align-items-center justify-content-between text-white-50">
+                <small><i class="fa-solid fa-circle text-success me-1"></i> System Online</small>
+                <small class="badge bg-secondary">v2.4.0</small>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content Wrapper -->
+    <div class="main-wrapper">
+        <!-- Top Navbar -->
+        <header class="top-navbar">
+            <div class="d-flex align-items-center gap-3">
+                <h5 class="mb-0 fw-bold text-dark">
+                    {% block page_title %}Smart Food Waste Tracking System{% endblock %}
+                </h5>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                <!-- College / Campus Selector -->
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle bg-white rounded-pill px-3 shadow-sm text-dark fw-semibold" type="button" data-bs-toggle="dropdown">
+                        <i class="fa-solid fa-building-columns text-primary me-1"></i>
+                        <span>{{ current_college.canteen_name if current_college else 'Campus Canteen' }}</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 260px;">
+                        <li><h6 class="dropdown-header">Active Campus Canteen</h6></li>
+                        {% for col in all_colleges %}
+                        <li>
+                            <a class="dropdown-item {% if current_college and current_college.id == col.id %}active{% endif %}" href="{{ url_for('switch_college', college_id=col.id) }}">
+                                <i class="fa-solid fa-school text-primary me-2"></i>
+                                <div>
+                                    <div class="fw-semibold">{{ col.name }}</div>
+                                    <small class="text-muted" style="font-size: 0.72rem;">{{ col.canteen_name }} ({{ col.code|upper }})</small>
+                                </div>
+                            </a>
+                        </li>
+                        {% endfor %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <a class="dropdown-item text-success fw-semibold" href="{{ url_for('register_college') }}">
+                                <i class="fa-solid fa-plus-circle me-2"></i> + Onboard New College
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Live Shift Indicator -->
+                <div class="d-none d-lg-flex align-items-center gap-2 px-3 py-1 bg-light border rounded-pill small">
+                    <span class="badge bg-success rounded-circle p-1" style="width: 8px; height: 8px;"></span>
+                    <span class="text-secondary">Active Shift: <strong class="text-dark">{{ current_shift }}</strong></span>
+                </div>
+
+                <!-- Role Switcher Dropdown -->
+                <div class="dropdown">
+                    <button class="btn btn-sm dropdown-toggle role-badge role-{{ user_role }}" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fa-solid fa-user-shield"></i>
+                        <span>Role: <strong>{{ user_role|capitalize }}</strong></span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li><h6 class="dropdown-header">Switch Demo Perspective</h6></li>
+                        <li>
+                            <a class="dropdown-item {% if user_role == 'admin' %}active{% endif %}" href="{{ url_for('switch_role', role='admin') }}">
+                                <i class="fa-solid fa-shield-halved text-danger me-2"></i> Administrator (Full Control)
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item {% if user_role == 'staff' %}active{% endif %}" href="{{ url_for('switch_role', role='staff') }}">
+                                <i class="fa-solid fa-utensils text-primary me-2"></i> Canteen Staff (Daily Entry)
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item {% if user_role == 'management' %}active{% endif %}" href="{{ url_for('switch_role', role='management') }}">
+                                <i class="fa-solid fa-briefcase text-success me-2"></i> Management (Executive Reports)
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- User Profile / Logout -->
+                <div class="d-flex align-items-center gap-2 border-start ps-3">
+                    <div class="text-end d-none d-md-block">
+                        <div class="fw-semibold text-dark small">{{ session.get('full_name', 'Campus Administrator') }}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">College Canteen Ops</div>
+                    </div>
+                    <div class="dropdown">
+                        <button class="btn btn-light rounded-circle p-2" type="button" data-bs-toggle="dropdown">
+                            <i class="fa-solid fa-circle-user text-secondary fs-5"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                            <li><span class="dropdown-item-text text-muted small">Signed in as <strong>{{ session.get('username', 'admin') }}</strong></span></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="{{ url_for('logout') }}"><i class="fa-solid fa-right-from-bracket me-2"></i> Sign Out</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Flash Messages -->
+        <div class="px-4 pt-3">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+                            <i class="fa-solid fa-circle-info me-2"></i> {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+
+        <!-- Content Body -->
+        <main class="content-body">
+            {% block content %}{% endblock %}
+        </main>
+
+        <!-- Footer -->
+        <footer class="bg-white border-top py-3 px-4 text-center text-muted small no-print">
+            <div class="d-flex justify-content-between align-items-center flex-wrap">
+                <div>&copy; 2026 Smart Food Waste Tracking &amp; Analysis System &bull; College Canteen Operations</div>
+                <div>Promoting Zero-Hunger, Waste Minimization &amp; Campus Sustainability (SDG 12.3)</div>
+            </div>
+        </footer>
+    </div>
+</div>
+
+<!-- Bootstrap 5 Bundle JS (Local) -->
+<script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,464 @@
+{% extends "base.html" %}
+
+{% block title %}Daily Waste Recording{% endblock %}
+{% block page_title %}Daily Food Waste Entry Form{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <!-- Main Recording Form (Col 8) -->
+    <div class="col-lg-8">
+        <div class="card-custom">
+            <div class="card-header bg-white">
+                <div>
+                    <h5 class="card-title"><i class="fa-solid fa-pen-to-square text-emerald me-2"></i>Log Canteen Food Waste</h5>
+                    <small class="text-muted">Record daily meal preparation, distribution, and leftover food quantities.</small>
+                </div>
+                <span class="badge bg-primary-subtle text-primary border">Canteen Staff Portal</span>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('record_waste') }}" id="wasteRecordForm">
+                    <!-- Session & Date Row -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label"><i class="fa-regular fa-calendar me-1 text-primary"></i> Date</label>
+                            <input type="date" class="form-control" name="log_date" id="log_date" value="{{ today_date }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label"><i class="fa-solid fa-clock me-1 text-primary"></i> Meal Session <small class="text-success fw-normal">(Auto-detected)</small></label>
+                            <select class="form-select" name="meal_session" id="meal_session" required>
+                                <option value="Breakfast" {% if active_session == 'Breakfast' %}selected{% endif %}>Breakfast (07:30 - 09:30)</option>
+                                <option value="Lunch" {% if active_session == 'Lunch' %}selected{% endif %}>Lunch (12:00 - 14:30)</option>
+                                <option value="Snacks" {% if active_session == 'Snacks' %}selected{% endif %}>Snacks (16:30 - 18:00)</option>
+                                <option value="Dinner" {% if active_session == 'Dinner' %}selected{% endif %}>Dinner (19:30 - 21:30)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Category & Food Item Row -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-5">
+                            <label class="form-label"><i class="fa-solid fa-layer-group me-1 text-primary"></i> Food Category</label>
+                            <select class="form-select" id="category_select">
+                                <option value="all">All Categories</option>
+                                {% for cat in categories %}
+                                <option value="{{ cat.id }}">{{ cat.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-7">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label mb-0"><i class="fa-solid fa-bowl-rice me-1 text-primary"></i> Food Item / Dish</label>
+                                <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 text-success fw-semibold" data-bs-toggle="modal" data-bs-target="#quickAddModal">
+                                    <i class="fa-solid fa-plus-circle me-1"></i> Quick Add Dish
+                                </button>
+                            </div>
+                            <select class="form-select" name="food_item_id" id="food_item_select" required>
+                                {% for item in food_items %}
+                                <option value="{{ item.id }}" data-category="{{ item.category_id }}" data-cost="{{ item.avg_cost_per_kg }}">
+                                    {{ item.name }} (&#8377;{{ item.avg_cost_per_kg|int }}/kg)
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Measurement Unit Switch -->
+                    <div class="p-3 bg-light rounded-3 mb-4 border">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div>
+                                <span class="fw-semibold text-dark small"><i class="fa-solid fa-scale-balanced me-1"></i> Measurement Unit:</span>
+                                <small class="text-muted d-block" style="font-size: 0.75rem;">Values stored uniformly in kilograms (kg) for analytics.</small>
+                            </div>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <input type="radio" class="btn-check" name="unit" id="unit_kg" value="kg" checked>
+                                <label class="btn btn-outline-primary" for="unit_kg">Kilograms (kg)</label>
+
+                                <input type="radio" class="btn-check" name="unit" id="unit_g" value="g">
+                                <label class="btn btn-outline-primary" for="unit_g">Grams (g)</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quantities Row -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Quantity Prepared (<span class="unit-label">kg</span>) *</label>
+                            <input type="number" step="0.1" min="0.1" class="form-control form-control-lg" name="prepared_qty" id="prepared_qty" placeholder="e.g. 50.0" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Quantity Served (<span class="unit-label">kg</span>) *</label>
+                            <input type="number" step="0.1" min="0" class="form-control form-control-lg" name="served_qty" id="served_qty" placeholder="e.g. 42.0" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Plate Waste (<span class="unit-label">kg</span>)</label>
+                            <input type="number" step="0.1" min="0" class="form-control form-control-lg" name="plate_waste_qty" id="plate_waste_qty" placeholder="e.g. 3.0" value="0">
+                            <small class="text-muted" style="font-size: 0.72rem;">Student unconsumed plate scrapings</small>
+                        </div>
+                    </div>
+
+                    <!-- Calculated Total Waste (Auto or Override) -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Total Wasted Quantity (<span class="unit-label">kg</span>)</label>
+                            <div class="input-group">
+                                <input type="number" step="0.1" min="0" class="form-control" name="wasted_qty" id="wasted_qty" placeholder="Auto-calculated">
+                                <button class="btn btn-outline-secondary" type="button" id="btnAutoCalc" title="Recalculate automatically">
+                                    <i class="fa-solid fa-calculator"></i> Auto
+                                </button>
+                            </div>
+                            <small class="text-muted" style="font-size: 0.72rem;">Auto-formula: (Prepared - Served) + Plate Waste</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Expected Attendance / Diners</label>
+                            <input type="number" class="form-control" name="attendance" id="attendance" value="350" min="10">
+                            <small class="text-muted" style="font-size: 0.72rem;">Helps train consumption prediction models</small>
+                        </div>
+                    </div>
+
+                    <!-- Reason & Notes -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label">Primary Reason for Waste</label>
+                            <select class="form-select" name="waste_reason" id="waste_reason">
+                                <option value="Over-preparation">Over-preparation (Kitchen Surplus)</option>
+                                <option value="Low Attendance">Low Student Attendance / Weekend Trip</option>
+                                <option value="Recipe / Taste Feedback">Recipe / Taste Feedback</option>
+                                <option value="Weather / Rain Drop">Weather / Heavy Rain</option>
+                                <option value="Exam Week Drop">Exam Period Attendance Shift</option>
+                                <option value="Spoiled / Burnt">Spoilage / Kitchen Incident</option>
+                                <option value="Normal Fluctuation" selected>Normal Daily Fluctuation</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Operational Notes / Comments</label>
+                            <input type="text" class="form-control" name="notes" placeholder="e.g. Leftover rice saved or composted">
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                        <button type="reset" class="btn btn-light px-4">Reset Form</button>
+                        <button type="submit" class="btn btn-emerald px-4 shadow-sm">
+                            <i class="fa-solid fa-check me-1"></i> Submit Food Waste Record
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Preview & Calculator Card (Col 4) -->
+    <div class="col-lg-4">
+        <!-- Live Audit Card -->
+        <div class="card-custom mb-4">
+            <div class="card-header">
+                <h5 class="card-title"><i class="fa-solid fa-calculator text-primary me-2"></i>Live Calculation Audit</h5>
+            </div>
+            <div class="card-body">
+                <div class="p-3 bg-light rounded-3 mb-3">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted small">Kitchen Surplus (Unserved):</span>
+                        <span class="fw-bold text-dark" id="previewSurplus">0.0 kg</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted small">Plate Waste (Scraps):</span>
+                        <span class="fw-bold text-dark" id="previewPlate">0.0 kg</span>
+                    </div>
+                    <hr class="my-2">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted small">Total Wasted:</span>
+                        <span class="fw-bold text-danger fs-5" id="previewTotalWaste">0.0 kg</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted small">Actual Consumed:</span>
+                        <span class="fw-bold text-success" id="previewConsumed">0.0 kg</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted small">Wastage Rate:</span>
+                        <span class="badge bg-secondary" id="previewWastePct">0.0%</span>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning small mb-0 py-2">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i> Target institutional benchmark is keeping food wastage <strong>under 10%</strong>.
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Tips for Staff -->
+        <div class="card-custom">
+            <div class="card-header">
+                <h5 class="card-title"><i class="fa-solid fa-lightbulb text-warning me-2"></i>Staff Best Practices</h5>
+            </div>
+            <div class="card-body small text-muted">
+                <ul class="ps-3 mb-0">
+                    <li class="mb-2">Weigh food before service and immediately after the meal period closes.</li>
+                    <li class="mb-2">Keep separate bins for unserved surplus vs plate scrapings to isolate root causes.</li>
+                    <li class="mb-2">Check the <strong>ML Predictions</strong> tab every morning for recommended preparation targets.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Today's Recorded Logs Table -->
+<div class="card-custom">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="card-title"><i class="fa-solid fa-list-check text-primary me-2"></i>Logs Recorded for Today ({{ today_date }})</h5>
+            <small class="text-muted">Review entries recorded during current active shifts.</small>
+        </div>
+        <span class="badge bg-primary">{{ today_logs|length }} Entries</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-custom table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Session</th>
+                    <th>Dish Name</th>
+                    <th>Prepared</th>
+                    <th>Served</th>
+                    <th>Consumed</th>
+                    <th>Wasted</th>
+                    <th>Waste %</th>
+                    <th>Reason</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in today_logs %}
+                <tr>
+                    <td><span class="badge bg-light text-dark border">{{ log.meal_session }}</span></td>
+                    <td class="fw-semibold text-dark">{{ log.food_item.name }}</td>
+                    <td>{{ log.prepared_kg }} kg</td>
+                    <td>{{ log.served_kg }} kg</td>
+                    <td>{{ log.consumed_kg }} kg</td>
+                    <td class="fw-bold text-danger">{{ log.wasted_kg }} kg</td>
+                    <td>
+                        <span class="badge {% if log.waste_percentage > 20 %}bg-danger{% elif log.waste_percentage > 12 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                            {{ log.waste_percentage }}%
+                        </span>
+                    </td>
+                    <td><small class="text-secondary">{{ log.waste_reason }}</small></td>
+                    <td class="text-end">
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal{{ log.id }}" title="Delete entry">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+
+                        <!-- Clean in-page confirmation modal (Replaces raw browser popup) -->
+                        <div class="modal fade text-start" id="deleteModal{{ log.id }}" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog modal-dialog-centered modal-sm">
+                                <div class="modal-content text-center p-3 border-0 shadow">
+                                    <div class="modal-body p-2">
+                                        <div class="brand-icon mx-auto mb-3" style="width: 48px; height: 48px; background: #fee2e2; color: #ef4444; font-size: 1.3rem;">
+                                            <i class="fa-solid fa-trash-can"></i>
+                                        </div>
+                                        <h6 class="fw-bold text-dark mb-1">Delete Shift Entry?</h6>
+                                        <p class="text-muted small mb-3">Remove <strong>{{ log.food_item.name }}</strong> ({{ log.wasted_kg }} kg waste) from today's log?</p>
+                                        <div class="d-flex justify-content-center gap-2">
+                                            <button type="button" class="btn btn-sm btn-light px-3" data-bs-dismiss="modal">Cancel</button>
+                                            <form method="POST" action="{{ url_for('delete_record', log_id=log.id) }}" style="display:inline;">
+                                                <button type="submit" class="btn btn-sm btn-danger px-3">Confirm Delete</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" class="text-center py-4 text-muted">
+                        No food waste logged for today yet. Use the form above to record meals.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Quick Add Dish Modal -->
+<div class="modal fade" id="quickAddModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-plus-circle text-success me-2"></i>Quick Add Special Dish</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Dish Name *</label>
+                    <input type="text" class="form-control" id="qa_name" placeholder="e.g. Special Veg Pulao, Paneer Tikka" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Category *</label>
+                    <select class="form-select" id="qa_category">
+                        {% for cat in categories %}
+                        <option value="{{ cat.id }}">{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label">Cost per kg (&#8377;)</label>
+                        <input type="number" step="1" class="form-control" id="qa_cost" value="85" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Portion (g)</label>
+                        <input type="number" step="10" class="form-control" id="qa_portion" value="150" required>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-emerald" id="btnSaveQuickAdd">Save &amp; Select Dish</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const prepInput = document.getElementById('prepared_qty');
+    const servInput = document.getElementById('served_qty');
+    const plateInput = document.getElementById('plate_waste_qty');
+    const wasteInput = document.getElementById('wasted_qty');
+    const unitRadios = document.querySelectorAll('input[name="unit"]');
+    const unitLabels = document.querySelectorAll('.unit-label');
+    const btnAutoCalc = document.getElementById('btnAutoCalc');
+    const categorySelect = document.getElementById('category_select');
+    const itemSelect = document.getElementById('food_item_select');
+
+    // Quick Add Dish Handler
+    const btnSaveQuickAdd = document.getElementById('btnSaveQuickAdd');
+    if (btnSaveQuickAdd) {
+        btnSaveQuickAdd.addEventListener('click', function () {
+            const name = document.getElementById('qa_name').value.trim();
+            const category_id = document.getElementById('qa_category').value;
+            const cost = document.getElementById('qa_cost').value;
+            const portion = document.getElementById('qa_portion').value;
+
+            if (!name) {
+                alert('Please enter a dish name.');
+                return;
+            }
+
+            fetch('/api/food-items/quick-add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: name,
+                    category_id: category_id,
+                    avg_cost_per_kg: cost,
+                    standard_portion_grams: portion
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    // Add new option to item select and select it
+                    const newOpt = document.createElement('option');
+                    newOpt.value = data.item.id;
+                    newOpt.setAttribute('data-category', data.item.category_id);
+                    newOpt.setAttribute('data-cost', data.item.avg_cost_per_kg);
+                    newOpt.textContent = `${data.item.name} (₹${Math.round(data.item.avg_cost_per_kg)}/kg)`;
+                    itemSelect.appendChild(newOpt);
+                    itemSelect.value = data.item.id;
+
+                    // Close modal
+                    const modalEl = document.getElementById('quickAddModal');
+                    const modal = bootstrap.Modal.getInstance(modalEl);
+                    if (modal) modal.hide();
+
+                    document.getElementById('qa_name').value = '';
+                    updateCalculations();
+                } else {
+                    alert(data.message || 'Error adding dish.');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert('Network error while adding dish.');
+            });
+        });
+    }
+
+    // Unit toggle change
+    unitRadios.forEach(radio => {
+        radio.addEventListener('change', function () {
+            unitLabels.forEach(el => el.textContent = this.value);
+            updateCalculations();
+        });
+    });
+
+    // Filter items when category changes
+    categorySelect.addEventListener('change', function () {
+        const catId = this.value;
+        const options = itemSelect.querySelectorAll('option');
+        let firstVisible = null;
+
+        options.forEach(opt => {
+            if (catId === 'all' || opt.getAttribute('data-category') === catId) {
+                opt.style.display = '';
+                if (!firstVisible) firstVisible = opt;
+            } else {
+                opt.style.display = 'none';
+            }
+        });
+
+        if (firstVisible) {
+            itemSelect.value = firstVisible.value;
+        }
+        updateCalculations();
+    });
+
+    function getUnitMultiplier() {
+        return document.querySelector('input[name="unit"]:checked').value === 'g' ? 0.001 : 1.0;
+    }
+
+    function updateCalculations() {
+        const mult = getUnitMultiplier();
+        const prep = (parseFloat(prepInput.value) || 0) * mult;
+        const serv = (parseFloat(servInput.value) || 0) * mult;
+        const plate = (parseFloat(plateInput.value) || 0) * mult;
+
+        const surplus = Math.max(0, prep - serv);
+        
+        let totalWaste;
+        if (wasteInput.value !== '' && document.activeElement === wasteInput) {
+            totalWaste = (parseFloat(wasteInput.value) || 0) * mult;
+        } else {
+            totalWaste = surplus + plate;
+            if (prep > 0) {
+                wasteInput.value = (totalWaste / mult).toFixed(1);
+            }
+        }
+
+        const consumed = Math.max(0, prep - totalWaste);
+        const wastePct = prep > 0 ? ((totalWaste / prep) * 100).toFixed(1) : 0;
+
+        document.getElementById('previewSurplus').textContent = `${surplus.toFixed(1)} kg`;
+        document.getElementById('previewPlate').textContent = `${plate.toFixed(1)} kg`;
+        document.getElementById('previewTotalWaste').textContent = `${totalWaste.toFixed(1)} kg`;
+        document.getElementById('previewConsumed').textContent = `${consumed.toFixed(1)} kg`;
+
+        const badge = document.getElementById('previewWastePct');
+        badge.textContent = `${wastePct}%`;
+        badge.className = `badge ${wastePct > 20 ? 'bg-danger' : (wastePct > 12 ? 'bg-warning text-dark' : 'bg-success')}`;
+    }
+
+    [prepInput, servInput, plateInput].forEach(inp => {
+        inp.addEventListener('input', updateCalculations);
+    });
+
+    btnAutoCalc.addEventListener('click', function () {
+        wasteInput.value = '';
+        updateCalculations();
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Pattern Identification &amp; Analysis{% endblock %}
+{% block page_title %}Wastage Pattern Identification &amp; Root Cause Analysis{% endblock %}
+
+{% block content %}
+<!-- Header Banner -->
+<div class="mb-4">
+    <h4 class="fw-bold mb-1">Canteen Food Waste Pattern Engine</h4>
+    <p class="text-muted small mb-0">Algorithmic detection of systemic food waste drivers, chronic item losses, and attendance misalignment.</p>
+</div>
+
+<!-- Highlighted Detected Patterns (Alert Cards) -->
+<div class="row g-3 mb-4">
+    {% for pattern in patterns %}
+    <div class="col-lg-4 col-md-6">
+        <div class="card-custom h-100 border-start border-4 border-{{ pattern.severity }}">
+            <div class="card-body">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="badge bg-{{ pattern.severity }}-subtle text-{{ pattern.severity }} border border-{{ pattern.severity }}">
+                        {{ pattern.badge }}
+                    </span>
+                    <i class="fa-solid fa-triangle-exclamation text-{{ pattern.severity }}"></i>
+                </div>
+                <h6 class="fw-bold text-dark mb-2">{{ pattern.title }}</h6>
+                <p class="text-muted small mb-3">{{ pattern.description }}</p>
+                <div class="p-2 bg-light rounded small border">
+                    <strong class="text-dark"><i class="fa-solid fa-arrow-right-long text-primary me-1"></i> Suggested Action:</strong>
+                    <div class="text-secondary mt-1">{{ pattern.action }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-12">
+        <div class="alert alert-info py-3">
+            <i class="fa-solid fa-circle-check me-2"></i> No severe chronic wastage patterns detected. Waste rates are within nominal thresholds!
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Root Cause Diagnostics (Production Surplus vs Plate Waste) -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="card-custom h-100">
+            <div class="card-header">
+                <div>
+                    <h5 class="card-title"><i class="fa-solid fa-magnifying-glass-chart text-primary me-2"></i>Wastage Source Diagnosis</h5>
+                    <small class="text-muted">Kitchen Over-Preparation vs Student Plate Waste</small>
+                </div>
+            </div>
+            <div class="card-body text-center d-flex flex-column justify-content-center">
+                <div style="height: 220px; position: relative;">
+                    <canvas id="rootCauseChart"></canvas>
+                </div>
+                <div class="row g-2 mt-3 pt-3 border-top">
+                    <div class="col-6 text-center border-end">
+                        <div class="text-muted small">Kitchen Surplus</div>
+                        <div class="fw-bold fs-5 text-primary">{{ prod_kg }} kg</div>
+                        <span class="badge bg-primary-subtle text-primary">{{ prod_pct }}% of waste</span>
+                    </div>
+                    <div class="col-6 text-center">
+                        <div class="text-muted small">Plate Waste</div>
+                        <div class="fw-bold fs-5 text-danger">{{ plate_kg }} kg</div>
+                        <span class="badge bg-danger-subtle text-danger">{{ plate_pct }}% of waste</span>
+                    </div>
+                </div>
+                <div class="mt-3 text-start small text-muted">
+                    {% if prod_pct > 50 %}
+                    <i class="fa-solid fa-info-circle text-primary me-1"></i> Over half of all waste is unserved surplus. Adjusting batch sizes will immediately recover these margins.
+                    {% else %}
+                    <i class="fa-solid fa-info-circle text-danger me-1"></i> Plate scrapings dominate. Interventions should focus on portion sizes and student recipe surveys.
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category Efficiency Ranking -->
+    <div class="col-lg-7">
+        <div class="card-custom h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="card-title"><i class="fa-solid fa-ranking-star text-warning me-2"></i>Category Wastage &amp; Financial Impact</h5>
+                    <small class="text-muted">Cumulative waste and rupee value loss by category</small>
+                </div>
+            </div>
+            <div class="card-body">
+                <div style="height: 280px; position: relative;">
+                    <canvas id="categoryLossChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Food Item Wastage Comparison Table -->
+<div class="card-custom mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="card-title"><i class="fa-solid fa-table-list text-primary me-2"></i>Dish-by-Dish Preparation vs Consumption Audit</h5>
+            <small class="text-muted">Comparing total prepared, consumed, and wasted volumes</small>
+        </div>
+        <a href="{{ url_for('export_csv') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="fa-solid fa-download me-1"></i> Export Data
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-custom table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Dish Name</th>
+                    <th>Category</th>
+                    <th>Total Prepared (kg)</th>
+                    <th>Total Wasted (kg)</th>
+                    <th>Wastage Rate (%)</th>
+                    <th>Financial Loss</th>
+                    <th>Efficiency Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in top_wasted %}
+                <tr>
+                    <td class="fw-bold text-dark">{{ item.name }}</td>
+                    <td><span class="badge bg-light text-secondary border">{{ item.category }}</span></td>
+                    <td>{{ "{:,.1f}".format(item.prepared_kg) }} kg</td>
+                    <td class="fw-semibold text-danger">{{ "{:,.1f}".format(item.wasted_kg) }} kg</td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold">{{ item.waste_percentage }}%</span>
+                            <div class="progress flex-grow-1" style="height: 6px; width: 60px;">
+                                <div class="progress-bar {% if item.waste_percentage > 20 %}bg-danger{% elif item.waste_percentage > 12 %}bg-warning{% else %}bg-success{% endif %}"
+                                     style="width: {{ [item.waste_percentage, 100]|min }}%;"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="fw-semibold text-dark">&#8377;{{ "{:,.0f}".format(item.cost_loss) }}</td>
+                    <td>
+                        {% if item.waste_percentage > 20 %}
+                        <span class="badge bg-danger">Critical Waste</span>
+                        {% elif item.waste_percentage > 12 %}
+                        <span class="badge bg-warning text-dark">Moderate Loss</span>
+                        {% else %}
+                        <span class="badge bg-success">High Efficiency</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    if (typeof Chart === 'undefined') {
+        console.warn('Chart.js is unavailable.');
+        return;
+    }
+
+    // 1. Root Cause Chart (Surplus vs Plate)
+    const rcCtx = document.getElementById('rootCauseChart').getContext('2d');
+    new Chart(rcCtx, {
+        type: 'pie',
+        data: {
+            labels: ['Kitchen Surplus (Unserved)', 'Plate Scrapings (Served)'],
+            datasets: [{
+                data: [{{ prod_kg }}, {{ plate_kg }}],
+                backgroundColor: ['#3b82f6', '#ef4444'],
+                borderWidth: 2,
+                borderColor: '#ffffff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 12, font: { family: 'Inter', size: 11 } } }
+            }
+        }
+    });
+
+    // 2. Category Loss Chart
+    const catLossCtx = document.getElementById('categoryLossChart').getContext('2d');
+    const catData = {{ category_patterns|tojson }};
+    
+    new Chart(catLossCtx, {
+        type: 'bar',
+        data: {
+            labels: catData.labels,
+            datasets: [
+                {
+                    label: 'Food Wasted (kg)',
+                    data: catData.wasted,
+                    backgroundColor: '#f87171',
+                    borderRadius: 6,
+                    yAxisID: 'y'
+                },
+                {
+                    label: 'Loss Value (₹)',
+                    data: catData.costs,
+                    backgroundColor: '#fbbf24',
+                    borderRadius: 6,
+                    yAxisID: 'y1'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'top', labels: { boxWidth: 12, font: { family: 'Inter', size: 11 } } }
+            },
+            scales: {
+                x: { grid: { display: false } },
+                y: { type: 'linear', display: true, position: 'left', title: { display: true, text: 'Wasted (kg)' }, grid: { color: '#f1f5f9' } },
+                y1: { type: 'linear', display: true, position: 'right', title: { display: true, text: 'Loss (₹)' }, grid: { drawOnChartArea: false } }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

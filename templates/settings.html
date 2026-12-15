@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}Settings &amp; Data Management{% endblock %}
+{% block page_title %}Canteen System Settings &amp; Real-Time Data Controls{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <!-- System Status & Environment -->
+    <div class="col-lg-8">
+        <div class="card-custom mb-4">
+            <div class="card-header">
+                <div>
+                    <h5 class="card-title"><i class="fa-solid fa-server text-primary me-2"></i>System Infrastructure Status</h5>
+                    <small class="text-muted">Real-time database, machine learning, and storage metrics</small>
+                </div>
+                <span class="badge bg-success-subtle text-success border border-success">
+                    <i class="fa-solid fa-circle text-success me-1"></i> Healthy
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-sm-6 col-md-3">
+                        <div class="p-3 bg-light rounded text-center border">
+                            <small class="text-muted d-block">Database Mode</small>
+                            <span class="fw-bold text-dark fs-5">{{ db_mode }}</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-3">
+                        <div class="p-3 bg-light rounded text-center border">
+                            <small class="text-muted d-block">Recorded Waste Logs</small>
+                            <span class="fw-bold fs-5 {% if total_logs > 0 %}text-primary{% else %}text-secondary{% endif %}">
+                                {{ total_logs }}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-3">
+                        <div class="p-3 bg-light rounded text-center border">
+                            <small class="text-muted d-block">Registered Dishes</small>
+                            <span class="fw-bold text-dark fs-5">{{ total_items }}</span>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 col-md-3">
+                        <div class="p-3 bg-light rounded text-center border">
+                            <small class="text-muted d-block">ML Model Accuracy</small>
+                            <span class="fw-bold text-success fs-5">R&#178; {{ ml_metrics.r2_score }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Clean Slate / Data Purge Box for Real-Time Live Operation -->
+        <div class="card-custom mb-4 border-danger">
+            <div class="card-header bg-danger-subtle">
+                <h5 class="card-title text-danger">
+                    <i class="fa-solid fa-broom text-danger me-2"></i>Initialize Clean Slate for Real-Time Usage
+                </h5>
+            </div>
+            <div class="card-body p-4">
+                <p class="text-dark mb-2">
+                    <strong>Want to wipe all simulated/demo sample logs and start collecting real canteen data?</strong>
+                </p>
+                <p class="text-muted small mb-3">
+                    Clicking <strong>"Purge Test Data"</strong> will delete all {{ total_logs }} dummy waste logs and sample prediction records. 
+                    Your registered dishes, menu prices, categories, and staff user logins are preserved 100% intact. 
+                    This prepares your system for genuine, shift-by-shift live operations from Day 1.
+                </p>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#confirmPurgeModal">
+                        <i class="fa-solid fa-trash-can me-1"></i> Purge Test Records (Start Clean Slate)
+                    </button>
+                    <form method="POST" action="{{ url_for('seed_demo_data') }}" style="display:inline;">
+                        <button type="submit" class="btn btn-outline-secondary" onclick="return confirm('Restore sample demo dataset?');">
+                            <i class="fa-solid fa-rotate-left me-1"></i> Reload Demo Sample Data
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Real-Time Operational Checklist -->
+        <div class="card-custom">
+            <div class="card-header">
+                <h5 class="card-title"><i class="fa-solid fa-clipboard-check text-primary me-2"></i>Daily Operational SOP for Canteen Staff</h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline-steps">
+                    <div class="d-flex gap-3 mb-3">
+                        <div class="badge bg-primary rounded-circle p-2" style="width: 32px; height: 32px;">1</div>
+                        <div>
+                            <div class="fw-bold text-dark">Morning (07:00 AM) - Check ML Predictions</div>
+                            <small class="text-muted">Head chef checks the <a href="{{ url_for('predictions') }}">ML Predictions</a> tab to inspect recommended cooking quotas for Lunch and Dinner based on student calendar and turnout.</small>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-3 mb-3">
+                        <div class="badge bg-primary rounded-circle p-2" style="width: 32px; height: 32px;">2</div>
+                        <div>
+                            <div class="fw-bold text-dark">Pre-Service - Weigh Total Cooked Batches</div>
+                            <small class="text-muted">Record total kilograms prepared before service counters open.</small>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-3 mb-3">
+                        <div class="badge bg-primary rounded-circle p-2" style="width: 32px; height: 32px;">3</div>
+                        <div>
+                            <div class="fw-bold text-dark">Post-Service - Log Surplus &amp; Plate Scraps</div>
+                            <small class="text-muted">Immediately after meal service closes, open <a href="{{ url_for('record_waste') }}">Record Waste</a>. The system auto-detects the current shift. Enter prepared, served, and plate waste.</small>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-3">
+                        <div class="badge bg-primary rounded-circle p-2" style="width: 32px; height: 32px;">4</div>
+                        <div>
+                            <div class="fw-bold text-dark">Weekly Review - Executive Sustainability Audit</div>
+                            <small class="text-muted">Canteen Director reviews the <a href="{{ url_for('reports') }}">Scorecard &amp; ESG Report</a> to monitor weekly rupee savings and waste reduction progress.</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Links & Actions (Col 4) -->
+    <div class="col-lg-4">
+        <!-- Menu Management Shortcut -->
+        <div class="card-custom mb-4">
+            <div class="card-header">
+                <h5 class="card-title"><i class="fa-solid fa-utensils text-primary me-2"></i>Canteen Dishes &amp; Pricing</h5>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-3">Ensure your menu items reflect your actual daily offerings and real ingredient purchase costs per kg.</p>
+                <a href="{{ url_for('menu_management') }}" class="btn btn-outline-primary w-100">
+                    <i class="fa-solid fa-pen-to-square me-1"></i> Manage Menu &amp; Prices
+                </a>
+            </div>
+        </div>
+
+        <!-- Export Backup -->
+        <div class="card-custom mb-4">
+            <div class="card-header">
+                <h5 class="card-title"><i class="fa-solid fa-cloud-arrow-down text-emerald me-2"></i>Data Backup &amp; CSV</h5>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-3">Download complete raw log history for archival, spreadsheet audits, or institutional records.</p>
+                <a href="{{ url_for('export_csv') }}" class="btn btn-emerald w-100">
+                    <i class="fa-solid fa-file-arrow-down me-1"></i> Download CSV Backup
+                </a>
+            </div>
+        </div>
+
+        <!-- Retrain ML Model -->
+        <div class="card-custom">
+            <div class="card-header">
+                <h5 class="card-title"><i class="fa-solid fa-brain text-purple me-2"></i>Predictive Engine</h5>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-3">As your canteen logs real data over the weeks, retrain the machine learning model to adapt to changing student eating habits.</p>
+                <form method="POST" action="{{ url_for('retrain_model') }}">
+                    <button type="submit" class="btn btn-outline-purple w-100">
+                        <i class="fa-solid fa-arrows-rotate me-1"></i> Retrain Model on Live Data
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Confirm Test Data Purge -->
+<div class="modal fade" id="confirmPurgeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('clear_test_data') }}">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-triangle-exclamation me-2"></i>Confirm Clean Slate</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-dark"><strong>Are you sure you want to delete all simulated/test logs?</strong></p>
+                    <ul class="text-secondary small mb-3">
+                        <li>All historical waste records will be wiped.</li>
+                        <li>Dashboard counters will reset to zero.</li>
+                        <li><strong>Your menu items, categories, and staff user logins will remain intact.</strong></li>
+                        <li>You can begin logging real shifts immediately.</li>
+                    </ul>
+                    <div class="alert alert-warning small py-2">
+                        <i class="fa-solid fa-info-circle me-1"></i> You can always reload the demo sample data later from this Settings screen if needed.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">Yes, Purge Test Data &amp; Start Fresh</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}ML Requirement Forecasting{% endblock %}
+{% block page_title %}Machine Learning Food Requirement Forecasting{% endblock %}
+
+{% block content %}
+<!-- Header & Description -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Predictive Food Demand &amp; Waste Prevention</h4>
+        <p class="text-muted small mb-0">Harness scikit-learn machine learning trained on historical consumption trends to calculate exact meal preparation quantities.</p>
+    </div>
+    <div>
+        <form method="POST" action="{{ url_for('retrain_model') }}" style="display:inline;">
+            <button type="submit" class="btn btn-outline-primary btn-sm shadow-sm">
+                <i class="fa-solid fa-arrows-rotate me-1"></i> Retrain ML Model
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- ML Performance & Feature Importance Card -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-3 col-sm-6">
+        <div class="kpi-card shadow-sm">
+            <div class="kpi-icon-box accent-emerald">
+                <i class="fa-solid fa-bullseye"></i>
+            </div>
+            <div class="kpi-info">
+                <p>Model Accuracy (R&#178;)</p>
+                <h3>{{ metrics.r2_score }}</h3>
+                <span class="badge bg-success-subtle text-success border border-success">High Fit</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-sm-6">
+        <div class="kpi-card shadow-sm">
+            <div class="kpi-icon-box accent-blue">
+                <i class="fa-solid fa-chart-line"></i>
+            </div>
+            <div class="kpi-info">
+                <p>Mean Absolute Error</p>
+                <h3>&plusmn;{{ metrics.mae_kg }} <small class="fs-6 text-muted">kg</small></h3>
+                <span class="text-muted" style="font-size: 0.75rem;">Avg error margin</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-sm-6">
+        <div class="kpi-card shadow-sm">
+            <div class="kpi-icon-box accent-purple">
+                <i class="fa-solid fa-database"></i>
+            </div>
+            <div class="kpi-info">
+                <p>Training Records</p>
+                <h3>{{ metrics.samples_trained }}</h3>
+                <span class="text-muted" style="font-size: 0.75rem;">Historical shifts analyzed</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-sm-6">
+        <div class="kpi-card shadow-sm">
+            <div class="kpi-icon-box accent-amber">
+                <i class="fa-solid fa-microchip"></i>
+            </div>
+            <div class="kpi-info">
+                <p>Algorithm</p>
+                <h3 class="fs-5">Random Forest</h3>
+                <span class="text-muted" style="font-size: 0.725rem;">Multi-factor Regressor</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Planning & Prediction Grid -->
+<div class="row g-4 mb-4">
+    <!-- Prediction Form (Col 6) -->
+    <div class="col-lg-6">
+        <div class="card-custom h-100">
+            <div class="card-header">
+                <div>
+                    <h5 class="card-title"><i class="fa-solid fa-calculator text-primary me-2"></i>Forecast Food Requirement</h5>
+                    <small class="text-muted">Enter target meal parameters to generate the optimal preparation quantity.</small>
+                </div>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('predictions') }}" id="predictForm">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label"><i class="fa-regular fa-calendar me-1 text-primary"></i> Target Date</label>
+                            <input type="date" class="form-control" name="target_date" id="target_date" value="{{ target_date }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label"><i class="fa-solid fa-clock me-1 text-primary"></i> Meal Session</label>
+                            <select class="form-select" name="meal_session" id="meal_session" required>
+                                <option value="Breakfast" {% if selected_session == 'Breakfast' %}selected{% endif %}>Breakfast (07:30 - 09:30)</option>
+                                <option value="Lunch" {% if selected_session == 'Lunch' %}selected{% endif %}>Lunch (12:00 - 14:30)</option>
+                                <option value="Snacks" {% if selected_session == 'Snacks' %}selected{% endif %}>Snacks (16:30 - 18:00)</option>
+                                <option value="Dinner" {% if selected_session == 'Dinner' %}selected{% endif %}>Dinner (19:30 - 21:30)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label"><i class="fa-solid fa-bowl-rice me-1 text-primary"></i> Food Item / Dish</label>
+                        <select class="form-select" name="food_item_id" required>
+                            {% for item in food_items %}
+                            <option value="{{ item.id }}" {% if selected_item_id == item.id %}selected{% endif %}>
+                                {{ item.name }} ({{ item.category.name }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label"><i class="fa-solid fa-users me-1 text-primary"></i> Expected Turnout</label>
+                            <input type="number" class="form-control" name="attendance" value="{{ selected_attendance }}" min="10" max="2000" required>
+                            <small class="text-muted" style="font-size: 0.72rem;">Estimated students / diners</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label"><i class="fa-solid fa-shield-halved me-1 text-primary"></i> Safety Buffer</label>
+                            <select class="form-select" name="buffer_pct">
+                                <option value="4" {% if selected_buffer == 4 %}selected{% endif %}>Tight: 4% Buffer</option>
+                                <option value="6" {% if selected_buffer == 6 %}selected{% endif %}>Standard: 6% Buffer (Recommended)</option>
+                                <option value="8" {% if selected_buffer == 8 %}selected{% endif %}>Comfort: 8% Buffer</option>
+                                <option value="12" {% if selected_buffer == 12 %}selected{% endif %}>Conservative: 12% Buffer</option>
+                            </select>
+                            <small class="text-muted" style="font-size: 0.72rem;">Prevents food shortage risk</small>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                        <button type="submit" class="btn btn-emerald px-4 shadow-sm">
+                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Calculate Optimized Preparation
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Prediction Results Card (Col 6) -->
+    <div class="col-lg-6">
+        <div class="card-custom h-100">
+            <div class="card-header bg-white">
+                <h5 class="card-title"><i class="fa-solid fa-clipboard-check text-emerald me-2"></i>Optimized Preparation Target</h5>
+                {% if result %}
+                <span class="badge bg-{{ result.risk_badge }}">{{ result.risk_level }} Waste Risk</span>
+                {% endif %}
+            </div>
+            <div class="card-body p-4">
+                {% if result %}
+                <div class="text-center p-4 bg-light rounded-3 mb-4 border">
+                    <span class="text-muted small text-uppercase fw-semibold">Recommended Kitchen Prep Quota</span>
+                    <h1 class="display-4 fw-bold text-dark my-2">{{ result.recommended_prep_kg }} <small class="fs-4 text-muted">kg</small></h1>
+                    <div class="text-muted small">
+                        For <strong>{{ result.food_item_name }}</strong> on <strong>{{ result.day_name }} {{ result.meal_session }}</strong>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <div class="p-3 border rounded-3 bg-white">
+                            <div class="text-muted small">Predicted Consumption</div>
+                            <div class="fw-bold fs-5 text-dark">{{ result.predicted_consumption_kg }} kg</div>
+                            <small class="text-muted">{{ result.attendance }} diners estimated</small>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-3 border rounded-3 bg-white">
+                            <div class="text-muted small">Safety Margin Applied</div>
+                            <div class="fw-bold fs-5 text-primary">+{{ "{:,.1f}".format(result.recommended_prep_kg - result.predicted_consumption_kg) }} kg</div>
+                            <small class="text-muted">{{ result.buffer_percentage }}% contingency buffer</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-3 mb-4 border {% if result.risk_level == 'High' %}bg-danger-subtle border-danger{% elif result.risk_level == 'Medium' %}bg-warning-subtle border-warning{% else %}bg-success-subtle border-success{% endif %}">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="fa-solid fa-triangle-exclamation text-{{ result.risk_badge }} fs-5"></i>
+                        <div>
+                            <strong class="text-dark">Risk Assessment:</strong>
+                            <div class="small text-secondary">{{ result.risk_reason }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Savings Comparison vs Typical Prep -->
+                <div class="d-flex justify-content-between align-items-center p-3 bg-emerald-subtle rounded-3 mb-4 border border-emerald">
+                    <div>
+                        <div class="fw-bold text-success"><i class="fa-solid fa-piggy-bank me-1"></i> Projected Savings vs Typical Prep:</div>
+                        <small class="text-muted">Prevents typical unserved surplus</small>
+                    </div>
+                    <div class="text-end">
+                        <div class="fw-bold fs-5 text-success">{{ result.potential_saving_kg }} kg</div>
+                        <small class="text-success fw-semibold">&#8377;{{ result.potential_cost_saving|round|int }} saved</small>
+                    </div>
+                </div>
+
+                <!-- Save to Production Schedule Form -->
+                <form method="POST" action="{{ url_for('predictions') }}">
+                    <input type="hidden" name="target_date" value="{{ result.target_date }}">
+                    <input type="hidden" name="meal_session" value="{{ result.meal_session }}">
+                    <input type="hidden" name="food_item_id" value="{{ result.food_item_id }}">
+                    <input type="hidden" name="attendance" value="{{ result.attendance }}">
+                    <input type="hidden" name="buffer_pct" value="{{ result.buffer_percentage }}">
+                    <input type="hidden" name="save_plan" value="true">
+
+                    <button type="submit" class="btn btn-outline-success w-100 shadow-sm">
+                        <i class="fa-solid fa-bookmark me-1"></i> Save to Official Kitchen Production Plan
+                    </button>
+                </form>
+
+                {% else %}
+                <div class="text-center py-5 text-muted">
+                    <i class="fa-solid fa-chart-line fs-1 mb-3 text-secondary opacity-50"></i>
+                    <p>Select target session parameters on the left and click <strong>'Calculate Optimized Preparation'</strong> to run ML demand inference.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Saved Production Schedules Table -->
+<div class="card-custom">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="card-title"><i class="fa-solid fa-calendar-check text-primary me-2"></i>Active Production Preparation Plans</h5>
+            <small class="text-muted">Kitchen quotas calculated through machine learning</small>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-custom table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Target Date</th>
+                    <th>Session</th>
+                    <th>Dish Name</th>
+                    <th>Predicted Consumption</th>
+                    <th>Recommended Prep</th>
+                    <th>Risk Rating</th>
+                    <th>Estimated Savings</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for plan in saved_plans %}
+                <tr>
+                    <td class="fw-semibold text-dark">{{ plan.target_date.strftime('%d %b %Y') }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ plan.meal_session }}</span></td>
+                    <td class="fw-bold text-dark">{{ plan.food_item.name }}</td>
+                    <td>{{ plan.predicted_consumption_kg }} kg</td>
+                    <td class="fw-bold text-primary fs-6">{{ plan.recommended_prep_kg }} kg</td>
+                    <td>
+                        <span class="badge {% if plan.risk_level == 'High' %}bg-danger{% elif plan.risk_level == 'Medium' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                            {{ plan.risk_level }}
+                        </span>
+                    </td>
+                    <td class="text-success fw-semibold">{{ plan.estimated_savings_kg }} kg</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">
+                        No production plans saved yet. Generate a prediction above and click 'Save to Official Kitchen Production Plan'.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
